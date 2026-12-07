@@ -14,7 +14,8 @@ jobs:
           mkdir -p app/www
           SRC=$(find . -name 'havarah.html' -not -path './app/*' -not -path '*/node_modules/*' | head -n1)
           [ -z "$SRC" ] && SRC=$(find . -path '*/www/index.html' -not -path './app/*' -not -path '*/node_modules/*' | head -n1)
-          [ -z "$SRC" ] && { echo "havarah.html not found"; exit 1; }
+          [ -z "$SRC" ] && SRC=$(find . -name '*.html' -not -path './app/*' -not -path '*/node_modules/*' -not -path './.git/*' | head -n1)
+          [ -z "$SRC" ] && { echo "No HTML file found in repository. Files present:"; find . -type f -not -path './.git/*' | head -50; exit 1; }
           echo "Using $SRC"
           cp "$SRC" app/www/index.html
           echo '{"name":"havarah","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^6.1.0","@capacitor/cli":"^6.1.0","@capacitor/core":"^6.1.0"}}' > app/package.json
