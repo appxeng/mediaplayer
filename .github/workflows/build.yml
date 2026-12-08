@@ -11,7 +11,7 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - name: Prepare app
         run: |
-          echo "WORKFLOW-V8"
+          echo "WORKFLOW-V9"
           mkdir -p app/www unzipped
           find . -iname '*.zip' -not -path './.git/*' -not -path './unzipped/*' -print0 | while IFS= read -r -d '' z; do echo "Unzipping: $z"; unzip -o -q "$z" -d unzipped || true; done
           SRC=$(find . -name 'havarah.html' -not -path './app/*' -not -path '*/node_modules/*' | head -n1)
@@ -20,11 +20,16 @@ jobs:
           [ -z "$SRC" ] && { echo "No HTML file found in repository. Files present:"; find . -type f -not -path './.git/*' | head -50; exit 1; }
           echo "Using $SRC"
           cp "$SRC" app/www/index.html
+          ICON=$(find . -name 'icon-only.png' -not -path './app/*' | head -n1)
+          if [ -n "$ICON" ]; then mkdir -p app/assets; cp "$(dirname "$ICON")"/icon-*.png app/assets/; echo "Icon from $ICON"; else echo "No icon found"; fi
           echo '{"name":"havarah","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^6.1.0","@capacitor/cli":"^6.1.0","@capacitor/core":"^6.1.0"}}' > app/package.json
           echo '{"appId":"com.roadmeteo.app","appName":"Road Meteo","webDir":"www"}' > app/capacitor.config.json
       - run: npm install
         working-directory: app
       - run: npx cap add android
+        working-directory: app
+      - name: Generate icons
+        run: if [ -f assets/icon-only.png ]; then npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1e88c8'; fi
         working-directory: app
       - run: npx cap sync android
         working-directory: app
