@@ -11,7 +11,7 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - name: Prepare app
         run: |
-          echo "WORKFLOW-V5"
+          echo "WORKFLOW-V6"
           mkdir -p app/www unzipped
           for z in $(find . -name '*.zip' -not -path './.git/*' -not -path './unzipped/*'); do unzip -o -q "$z" -d unzipped; done
           SRC=$(find . -name 'havarah.html' -not -path './app/*' -not -path '*/node_modules/*' | head -n1)
@@ -21,7 +21,7 @@ jobs:
           echo "Using $SRC"
           cp "$SRC" app/www/index.html
           echo '{"name":"havarah","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^6.1.0","@capacitor/cli":"^6.1.0","@capacitor/core":"^6.1.0"}}' > app/package.json
-          echo '{"appId":"com.havarah.app","appName":"هواراه","webDir":"www"}' > app/capacitor.config.json
+          echo '{"appId":"com.roadmeteo.app","appName":"Road Meteo","webDir":"www"}' > app/capacitor.config.json
       - run: npm install
         working-directory: app
       - run: npx cap add android
