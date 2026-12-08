@@ -11,7 +11,7 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - name: Prepare app
         run: |
-          echo "WORKFLOW-V6"
+          echo "WORKFLOW-V7"
           mkdir -p app/www unzipped
           for z in $(find . -name '*.zip' -not -path './.git/*' -not -path './unzipped/*'); do unzip -o -q "$z" -d unzipped; done
           SRC=$(find . -name 'havarah.html' -not -path './app/*' -not -path '*/node_modules/*' | head -n1)
