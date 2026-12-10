@@ -1,8 +1,12 @@
-name: Build APK
+name: Build signed APK
 on: [push, workflow_dispatch]
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+      KS_PASS_SECRET: ${{ secrets.KEYSTORE_PASSWORD }}
+      KS_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -11,7 +15,7 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - name: Prepare app
         run: |
-          echo "WORKFLOW-V9"
+          echo "WORKFLOW-V10"
           mkdir -p app/www unzipped
           find . -iname '*.zip' -not -path './.git/*' -not -path './unzipped/*' -print0 | while IFS= read -r -d '' z; do echo "Unzipping: $z"; unzip -o -q "$z" -d unzipped || true; done
           SRC=$(find . -name 'havarah.html' -not -path './app/*' -not -path '*/node_modules/*' | head -n1)
@@ -33,9 +37,49 @@ jobs:
         working-directory: app
       - run: npx cap sync android
         working-directory: app
-      - run: chmod +x gradlew && ./gradlew assembleDebug
+      - name: Set version (must grow with every upload to the store)
+        run: |
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+        working-directory: app
+      - name: Prepare signing key
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > release.jks
+            echo "KS_PASS=$KS_PASS_SECRET" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=$KS_ALIAS_SECRET" >> "$GITHUB_ENV"
+            echo "Using your saved key from secrets"
+          else
+            PASS=$(openssl rand -hex 12)
+            keytool -genkeypair -keystore release.jks -alias roadmeteo -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Road Meteo, O=hasan.d, C=IR"
+            echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=roadmeteo" >> "$GITHUB_ENV"
+            echo "NEW_KEY=1" >> "$GITHUB_ENV"
+            printf 'KEYSTORE_PASSWORD=%s\nKEY_ALIAS=roadmeteo\n' "$PASS" > keystore-info.txt
+            base64 -w0 release.jks > keystore-base64.txt
+            echo "Generated a NEW key. Save the artifact KEEP-THIS-KEY and add the 3 secrets."
+          fi
+        working-directory: app
+      - name: Build release APK
+        run: chmod +x gradlew && ./gradlew assembleRelease
         working-directory: app/android
+      - name: Align and sign
+        run: |
+          BT=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -n1)
+          UNS=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/zipalign" -p -f 4 "$UNS" aligned.apk
+          "$BT/apksigner" sign --ks release.jks --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" --out RoadMeteo-release.apk aligned.apk
+          "$BT/apksigner" verify --print-certs RoadMeteo-release.apk | head -n 5
+        working-directory: app
       - uses: actions/upload-artifact@v4
         with:
-          name: havarah-apk
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: RoadMeteo-signed-apk
+          path: app/RoadMeteo-release.apk
+      - uses: actions/upload-artifact@v4
+        if: env.NEW_KEY == '1'
+        with:
+          name: KEEP-THIS-KEY
+          path: |
+            app/release.jks
+            app/keystore-info.txt
+            app/keystore-base64.txt
